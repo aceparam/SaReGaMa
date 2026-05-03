@@ -938,7 +938,10 @@ function initAudio() {
 }
 
 function resumeCtx() {
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  if (!audioCtx) return;
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(err => console.error('Failed to resume audio context:', err));
+  }
 }
 
 // ─────────────────────────────────────────────────
@@ -1536,6 +1539,10 @@ document.getElementById('metroBtn').addEventListener('click', function () {
 buildKeys();
 buildBeatDots();
 buildComposer();
+
+// Ensure audio context is initialized on iOS and other browsers
+document.addEventListener('touchstart', initAudio, { once: true });
+document.addEventListener('click', initAudio, { once: true });
 
 // ─────────────────────────────────────────────────
 //  SARGAM COMPOSER
