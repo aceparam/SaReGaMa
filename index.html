@@ -928,13 +928,33 @@ let clickBuffer2 = null;
 // ─────────────────────────────────────────────────
 //  AUDIO INIT
 // ─────────────────────────────────────────────────
-function initAudio() {
-  if (audioCtx) return;
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  masterGain = audioCtx.createGain();
-  masterGain.gain.value = volume;
-  masterGain.connect(audioCtx.destination);
-  buildClickBuffers();
+async function initAudio() {
+  if (audioCtx) {
+    if (audioCtx.state === 'suspended') {
+      try {
+        await audioCtx.resume();
+      } catch (err) {
+        console.error('Failed to resume audio context:', err);
+      }
+    }
+    return;
+  }
+
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    // Resume immediately on iOS
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+    }
+
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = volume;
+    masterGain.connect(audioCtx.destination);
+    buildClickBuffers();
+  } catch (err) {
+    console.error('Failed to initialize audio:', err);
+  }
 }
 
 function resumeCtx() {
@@ -1310,8 +1330,8 @@ function playNote(freq) {
 // ─────────────────────────────────────────────────
 function noteKey(swaraIdx, octOffset) { return swaraIdx + '_' + octOffset; }
 
-function pressSwara(swaraIdx, octOffset) {
-  initAudio(); resumeCtx();
+async function pressSwara(swaraIdx, octOffset) {
+  await initAudio();
   const nk = noteKey(swaraIdx, octOffset);
   if (activeNodes[nk]) return;
 
@@ -1463,7 +1483,7 @@ function buildBeatDots() {
 
 function tickMetro() {
   if (!metroRunning) return;
-  initAudio(); resumeCtx();
+  initAudio().catch(err => console.error('Failed to init audio in metronome:', err));
 
   // light up dot
   document.querySelectorAll('.beat-dot').forEach((d, i) => {
@@ -1528,7 +1548,7 @@ document.getElementById('taalSelect').addEventListener('change', function () {
 });
 
 document.getElementById('metroBtn').addEventListener('click', function () {
-  initAudio(); resumeCtx();
+  initAudio().catch(err => console.error('Failed to init audio:', err));
   if (metroRunning) stopMetro(); else startMetro();
 });
 
@@ -1579,8 +1599,8 @@ function buildComposer() {
         <span class="qa-dev">${s.dev}</span>
         <span class="qa-lat">${s.latin}</span>
       `;
-      btn.addEventListener('click', () => {
-        initAudio(); resumeCtx();
+      btn.addEventListener('click', async () => {
+        await initAudio();
         const freq = getSwaraFreq(s.semi, row.oct);
         const node = playNote(freq);
         const previewMs = seqDuration * (60000 / tempo) * 0.7;
@@ -1720,9 +1740,9 @@ function setPlayingTile(idx) {
 }
 
 // ── playback engine ──
-function startSequence() {
+async function startSequence() {
   if (!sequence.length) return;
-  initAudio(); resumeCtx();
+  await initAudio();
   seqPlaying = true;
   seqStepIdx = 0;
 
@@ -1787,7 +1807,7 @@ function stopSequence() {
 
 // ── composer controls wiring ──
 document.getElementById('seqPlayBtn').addEventListener('click', () => {
-  if (seqPlaying) stopSequence(); else startSequence();
+  if (seqPlaying) stopSequence(); else startSequence().catch(err => console.error('Failed to start sequence:', err));
 });
 document.getElementById('seqStopBtn').addEventListener('click', stopSequence);
 document.getElementById('seqUndoBtn').addEventListener('click', undoSequence);
