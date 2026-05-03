@@ -998,6 +998,24 @@ function makeNoise(duration = 0.5) {
 //  Each returns { stop() } so we can release on key-up
 // ─────────────────────────────────────────────────
 
+function playSimpleTone(freq, durationMs = 200) {
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  osc.type = 'sine';
+  osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.5, t);
+
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  osc.start(t);
+  osc.stop(t + durationMs / 1000);
+
+  return { stop() { try { osc.stop(); } catch(e) {} } };
+}
+
 function playHarmonium(freq) {
   const t = audioCtx.currentTime;
   const filter = audioCtx.createBiquadFilter();
@@ -1563,6 +1581,30 @@ buildComposer();
 // Ensure audio context is initialized on iOS and other browsers
 document.addEventListener('touchstart', initAudio, { once: true });
 document.addEventListener('click', initAudio, { once: true });
+
+// Add test function for debugging iOS audio issues
+window.testAudio = async function() {
+  try {
+    await initAudio();
+    console.log('Audio Context State:', audioCtx.state);
+    console.log('Sample Rate:', audioCtx.sampleRate);
+    console.log('Master Gain:', masterGain.gain.value);
+
+    // Play a simple 1-second 440Hz sine wave at full volume
+    const osc = audioCtx.createOscillator();
+    const gainNode = audioCtx.createGain();
+    osc.frequency.value = 440;
+    osc.type = 'sine';
+    gainNode.gain.value = 1.0; // Full volume
+    osc.connect(gainNode);
+    gainNode.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 1);
+    console.log('Test tone playing - you should hear a 1-second beep');
+  } catch(err) {
+    console.error('Test audio failed:', err);
+  }
+};
 
 // ─────────────────────────────────────────────────
 //  SARGAM COMPOSER
