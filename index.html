@@ -1584,25 +1584,35 @@ document.addEventListener('click', initAudio, { once: true });
 
 // Add test function for debugging iOS audio issues
 window.testAudio = async function() {
+  console.log('=== AUDIO DIAGNOSTICS ===');
+  console.log('User Agent:', navigator.userAgent);
+  console.log('AudioContext Available:', typeof (window.AudioContext || window.webkitAudioContext) !== 'undefined');
+
   try {
     await initAudio();
-    console.log('Audio Context State:', audioCtx.state);
-    console.log('Sample Rate:', audioCtx.sampleRate);
-    console.log('Master Gain:', masterGain.gain.value);
+    console.log('✓ Audio Context Created');
+    console.log('  State:', audioCtx.state);
+    console.log('  Sample Rate:', audioCtx.sampleRate);
+    console.log('  Current Time:', audioCtx.currentTime);
+    console.log('  Destination:', audioCtx.destination);
+    console.log('  Master Gain:', masterGain.gain.value);
 
-    // Play a simple 1-second 440Hz sine wave at full volume
-    const osc = audioCtx.createOscillator();
-    const gainNode = audioCtx.createGain();
-    osc.frequency.value = 440;
-    osc.type = 'sine';
-    gainNode.gain.value = 1.0; // Full volume
-    osc.connect(gainNode);
-    gainNode.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 1);
-    console.log('Test tone playing - you should hear a 1-second beep');
+    // Test 1: Direct sine wave
+    console.log('\n--- Test 1: Direct to Destination ---');
+    const osc1 = audioCtx.createOscillator();
+    const gain1 = audioCtx.createGain();
+    osc1.frequency.value = 440;
+    osc1.type = 'sine';
+    gain1.gain.value = 0.3;
+    osc1.connect(gain1);
+    gain1.connect(audioCtx.destination);
+    console.log('Playing 440Hz sine wave...');
+    osc1.start();
+    osc1.stop(audioCtx.currentTime + 1);
+    console.log('✓ Oscillator started - you should hear a beep');
   } catch(err) {
-    console.error('Test audio failed:', err);
+    console.error('✗ Audio initialization failed:', err);
+    console.error('Error Stack:', err.stack);
   }
 };
 
